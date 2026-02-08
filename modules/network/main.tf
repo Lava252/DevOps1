@@ -1,6 +1,3 @@
-# ---------------------
-# VPC
-# ---------------------
 resource "aws_vpc" "reddit" {
   cidr_block           = var.vpc_cidr
   enable_dns_support   = true
@@ -11,9 +8,6 @@ resource "aws_vpc" "reddit" {
   }
 }
 
-# ---------------------
-# Internet Gateway
-# ---------------------
 resource "aws_internet_gateway" "igw" {
   vpc_id = aws_vpc.reddit.id
 
@@ -22,9 +16,6 @@ resource "aws_internet_gateway" "igw" {
   }
 }
 
-# ---------------------
-# NAT Gateway
-# ---------------------
 resource "aws_eip" "nat_eip" {
   domain = "vpc"
 }
@@ -38,9 +29,6 @@ resource "aws_nat_gateway" "nat" {
   }
 }
 
-# ---------------------
-# Public Subnets
-# ---------------------
 resource "aws_subnet" "public" {
   for_each = {for idx, cidr in var.public_subnet_cidrs : idx => cidr}
 
@@ -56,9 +44,6 @@ resource "aws_subnet" "public" {
   }
 }
 
-# ---------------------
-# Private Subnets
-# ---------------------
 resource "aws_subnet" "private" {
   for_each = {for idx, cidr in var.private_subnet_cidrs : idx => cidr}
 
@@ -71,5 +56,39 @@ resource "aws_subnet" "private" {
     "kubernetes.io/cluster/reddit-cluster" = "shared"
     "kubernetes.io/role/internal-elb"      = "1"
   }
+}
+resource "aws_route_table" "public" {
+  vpc_id = aws_vpc.reddit.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.igw.id
+  }
+
+  tags = {
+    Name = "public-rt"
+  }
+}
+resource "aws_route_table_association" "public" {
+  for_each       = aws_subnet.public
+  subnet_id      = each.value.id
+  route_table_id = aws_route_table.public.id
+}
+resource "aws_route_table" "private" {
+  vpc_id = aws_vpc.reddit.id
+
+  route {
+    cidr_block     = "0.0.0.0/0"
+    nat_gateway_id = aws_nat_gateway.nat.id
+  }
+
+  tags = {
+    Name = "private-rt"
+  }
+}
+resource "aws_route_table_association" "private" {
+  for_each       = aws_subnet.private
+  subnet_id      = each.value.id
+  route_table_id = aws_route_table.private.id
 }
 

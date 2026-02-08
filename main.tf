@@ -34,4 +34,16 @@ module "eks" {
   subnet_ids   = module.network.private_subnet_ids
 
 }
+module "alb_asg" {
+  source               = "/home/lava/devops-projects/Reddit-Clone-End-to-End-DevSecOps-Platform/infra/modules/alb_asg"
+  vpc_id               = module.network.vpc_id
+  public_subnet_ids    = module.network.public_subnet_ids
+  private_subnet_ids   = module.network.private_subnet_ids
+  sg_id                = module.security.sg_id
+  ami_id               = "ami-0532be01f26a3de55"
+  desired_capacity     = 2
+  min_size             = 1
+  max_size             = 3
+  node_group_name      = "reddit-instance"
+}
 
